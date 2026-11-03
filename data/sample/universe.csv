@@ -1,0 +1,22 @@
+rank,name,ticker,value,chosen,note,sector
+1,Exxon Mobil Corp,XOM,2529528368,True,,Energy
+2,Microsoft Corp,MSFT,1539654015,True,,Information Technology
+3,General Electric Co,GE,1338589598,True,,Industrials
+4,JPMorgan Chase & Co,JPM,1321944670,True,,Financials
+5,Procter & Gamble Co,PG,1296927380,True,,Consumer Staples
+6,Johnson & Johnson,JNJ,1287267635,True,,Health Care
+7,"Apple, Inc",AAPL,1273865050,True,,Information Technology
+8,"AT&T, Inc",T,1222494262,True,,Communication Services
+9,International Business Machines Corp,IBM,1202850071,True,,Information Technology
+10,Bank of America Corp,BAC,1122972194,True,,Financials
+11,Chevron Corp,CVX,1083559141,True,,Energy
+12,"Cisco Systems, Inc",CSCO,1041579323,True,,Information Technology
+13,Wells Fargo & Co,WFC,1009891845,True,,Financials
+14,Coca-Cola Co,KO,954356991,True,,Consumer Staples
+15,"Google, Inc. (Class A)",GOOGL,915154644,True,,Communication Services
+16,Hewlett-Packard Co,HPQ,858730544,True,,Information Technology
+17,"Pfizer, Inc",PFE,856875042,True,,Health Care
+18,Intel Corp,INTC,840409775,True,,Information Technology
+19,"Wal-Mart Stores, Inc",WMT,813416244,True,,Consumer Staples
+20,"Philip Morris International, Inc",PM,723323289,False,history starts Apr 2008,Consumer Staples
+21,"Goldman Sachs Group, Inc",GS,722959311,True,,Financials

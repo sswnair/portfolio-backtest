@@ -149,6 +149,35 @@ def run(returns: pd.DataFrame, rf: pd.Series, settings: Settings = Settings(), s
     )
 
 
+def next_weights(returns: pd.DataFrame, rf: pd.Series, result: Result) -> dict[str, tuple[np.ndarray, float]]:
+    """The weights each strategy sets for the month after the last one in
+    returns, and the cost of trading to them.
+
+    The estimate uses the last `window` months, exactly as run() does for
+    every month it holds. The cost is charged on the move from where the
+    last month left each portfolio: that month's weights, drifted with its
+    returns.
+    """
+    settings = result.settings
+    window = returns.to_numpy()[-settings.window :]
+    mu = estimate.mean_returns(window)
+    if settings.shrink:
+        cov, _ = estimate.ledoit_wolf(window)
+    else:
+        cov = estimate.sample_covariance(window)
+    rf_window = rf.reindex(returns.index[-settings.window :]).dropna()
+    if rf_window.empty:
+        raise ValueError(f"no risk-free rate for the window ending {returns.index[-1]:%b %Y}")
+    hurdle = float(rf_window.mean())
+    last = returns.iloc[-1].to_numpy()
+    out = {}
+    for s in settings.strategies:
+        w = optimize.weights(s, cov, mu, hurdle, settings.cap)
+        held = drift(result.weights[s].iloc[-1].to_numpy(), last)
+        out[s] = (w, trading_cost(w, held, settings.cost_rate))
+    return out
+
+
 def hindsight(returns: pd.DataFrame, rf: pd.Series, settings: Settings = Settings()) -> pd.DataFrame:
     """Fixed weights estimated on the whole period, then applied to that same
     period: what each strategy would have looked like if the future had been

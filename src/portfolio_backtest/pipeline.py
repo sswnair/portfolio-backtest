@@ -27,6 +27,7 @@ class Analysis:
     mean_t: pd.DataFrame
     max_sharpe_check: dict
     big_moves: pd.DataFrame
+    live: object = None           # live.Live when the run tracks the portfolios day by day
 
     @property
     def returns(self) -> pd.DataFrame:

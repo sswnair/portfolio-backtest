@@ -101,14 +101,14 @@ def prices(tickers, start: str, end: str, cache: pathlib.Path = DEFAULT_CACHE, r
     downloaded one at a time, because yfinance's threaded download can fail
     on its own timezone cache. end is exclusive, as in yfinance.
     """
-    import yfinance as yf
-
     out = {}
     for ticker in tickers:
         path = cache / "prices" / f"{ticker}.csv"
         if path.exists() and not refresh:
             out[ticker] = pd.read_csv(path, index_col="Date", parse_dates=True)
             continue
+        import yfinance as yf  # only needed when something has to be downloaded
+
         frame = yf.download(ticker, start=start, end=end, auto_adjust=False, actions=False, progress=False, threads=False)
         if frame.empty:
             raise RuntimeError(f"Yahoo Finance returned no prices for {ticker}")

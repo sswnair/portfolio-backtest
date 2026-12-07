@@ -340,6 +340,46 @@ def build_dataset(cache: pathlib.Path, period: Period = Period(), size: int = 20
     return Dataset(returns, benchmark, factors, universe, holdings)
 
 
+def last_complete_month(today) -> pd.Timestamp:
+    """The last month end before today's month: on December 7, 2026 that is
+    November 30, 2026. A month counts only once a later day has begun, so a
+    run on a month's last day does not treat that day's close as known."""
+    return (pd.Timestamp(today).normalize() - pd.offsets.MonthEnd(1)).normalize()
+
+
+def build_live_dataset(cache: pathlib.Path, today=None, refresh: bool = True) -> tuple[Dataset, pd.DataFrame]:
+    """The sample's 20 stocks, with prices and factors downloaded again.
+
+    The stocks, their sectors and the SPY holdings come from data/sample,
+    since the choice was made on data to December 2009 and does not change.
+    Prices run to the close before `today` (end is exclusive), so a run
+    during the trading day never sees an intraday price. Monthly returns
+    stop at the last complete month; the daily adjusted closes are returned
+    as well, for tracking the current month.
+    """
+    from . import sources
+
+    today = pd.Timestamp(today if today is not None else pd.Timestamp.today()).normalize()
+    sample = load_dataset(SAMPLE_DIR)
+    tickers = list(sample.universe.loc[sample.universe["chosen"], "ticker"])
+    period = Period(last_month=last_complete_month(today))
+    daily = sources.prices([*tickers, sources.BENCHMARK], period.price_start, today.strftime("%Y-%m-%d"), cache, refresh)
+    monthly = pd.DataFrame({t: monthly_returns(frame) for t, frame in daily.items()}).loc[: period.last_month]
+    stopped = stops_trading(monthly[tickers], period.known_by)
+    if stopped:
+        listed = ", ".join(f"{t} from {m:%b %Y}" for t, m in stopped.items())
+        raise ValueError(f"no returns for {listed}; the backtest has no rule for a stock that leaves the market")
+    ff5, mom = sources.french_factors(cache, refresh)
+    factors = combine_factors(parse_french_csv(ff5), parse_french_csv(mom)).loc[period.first_estimate : period.last_month]
+    returns = monthly.loc[period.first_estimate :, tickers]
+    benchmark = monthly.loc[period.first_estimate :, sources.BENCHMARK].rename(BENCHMARK_COLUMN)
+    dataset = Dataset(returns, benchmark, factors, sample.universe, sample.holdings)
+    validate(dataset)
+    closes = pd.DataFrame({t: frame["Adj Close"].astype(float) for t, frame in daily.items()}).sort_index()
+    closes = closes.rename(columns={sources.BENCHMARK: BENCHMARK_COLUMN})
+    return dataset, closes
+
+
 def save_dataset(dataset: Dataset, folder: pathlib.Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     table = dataset.returns.join(dataset.benchmark)

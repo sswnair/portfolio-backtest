@@ -62,3 +62,14 @@ Newey-West covariance: Var(b) = (X'X)^-1 S (X'X)^-1, with S = sum e_t^2 x_t x_t'
 | Forecast rank correlation | Spearman correlation across stocks of mu_i at a rebalance and the mean return over the next 12 months |
 | t-statistic of a mean | mean / (std / sqrt(36)) over each 36-month window |
 | Expected Sharpe of maximum Sharpe | average of (w' mu - rf) / sqrt(w' Sigma w) at each rebalance, times sqrt(12) |
+
+## Live tracking (`live.py`)
+
+From the close on September 30, 2026, value of 1 invested in a strategy, on day t of month m:
+
+V_t = V_(m-1) × (1 - c_m) × Σ_i w_i,m × P_i,t / P_i,(m-1)
+
+w_i,m are the weights set at the end of month m-1 from the previous 36 months, c_m the cost of trading to them (10 basis points of value traded), P_i,t stock i's adjusted close on day t, P_i,(m-1) its last close of month m-1, and V_(m-1) the value at that close. At a month end this is the backtest's net monthly return, (1 - c)(1 + w'r) - 1. For the month still running, the weights come from `backtest.next_weights`, the same estimate `backtest.run` makes for every month it holds. The S&P 500 line is the total return index divided by its close on September 30, 2026.
+
+A month is complete once a later day has begun, so a run on December 7, 2026 holds months to November 30. Prices run to the close before the run day, so an intraday price is never used.
+

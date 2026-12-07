@@ -76,9 +76,10 @@ def _ticks(lo: float, hi: float, count: int = 5) -> list[float]:
     return [round(start + i * step, 10) for i in range(int((hi - start) / step) + 1)]
 
 
-def line_chart(series: dict[str, pd.Series], chart_id: str, fmt, height: int = 300, log: bool = False, ticks=None, baseline=None, end_labels: bool = True) -> str:
+def line_chart(series: dict[str, pd.Series], chart_id: str, fmt, height: int = 300, log: bool = False, ticks=None, baseline=None, end_labels: bool = True, daily: bool = False) -> str:
     """Lines over months with a hover crosshair. series maps name to a
-    Series indexed by month; all share one index."""
+    Series indexed by month; all share one index. With daily=True the index
+    is trading days and the axis marks the first day and each new month."""
     index = next(iter(series.values())).index
     values = {k: v.to_numpy(dtype=float) for k, v in series.items()}
     transform = np.log if log else (lambda a: a)
@@ -104,11 +105,18 @@ def line_chart(series: dict[str, pd.Series], chart_id: str, fmt, height: int = 3
         if PAD_T - 1 <= yy <= PAD_T + plot_h + 1:
             parts.append(f'<line x1="{PAD_L}" x2="{PAD_L + plot_w}" y1="{yy:.1f}" y2="{yy:.1f}" class="grid"/>')
             parts.append(f'<text x="{PAD_L - 8}" y="{yy + 4:.1f}" class="axis" text-anchor="end">{esc(fmt(t))}</text>')
-    years = sorted({d.year for d in index})
-    step = 2 if len(years) > 10 else 1
-    for year in years[::step]:
-        i = next(k for k, d in enumerate(index) if d.year == year)
-        parts.append(f'<text x="{x(i):.1f}" y="{height - 10}" class="axis" text-anchor="middle">{year}</text>')
+    if daily:
+        last_x = -1e9
+        for i, d in enumerate(index):
+            if (i == 0 or d.month != index[i - 1].month) and x(i) - last_x > 60:
+                parts.append(f'<text x="{x(i):.1f}" y="{height - 10}" class="axis" text-anchor="middle">{d:%b} {d.day}</text>' if i == 0 else f'<text x="{x(i):.1f}" y="{height - 10}" class="axis" text-anchor="middle">{d:%b}</text>')
+                last_x = x(i)
+    else:
+        years = sorted({d.year for d in index})
+        step = 2 if len(years) > 10 else 1
+        for year in years[::step]:
+            i = next(k for k, d in enumerate(index) if d.year == year)
+            parts.append(f'<text x="{x(i):.1f}" y="{height - 10}" class="axis" text-anchor="middle">{year}</text>')
     parts.append(f'<line x1="{PAD_L}" x2="{PAD_L + plot_w}" y1="{PAD_T + plot_h}" y2="{PAD_T + plot_h}" class="baseline"/>')
 
     ends = []
@@ -136,7 +144,7 @@ def line_chart(series: dict[str, pd.Series], chart_id: str, fmt, height: int = 3
         "w": plot_w,
         "top": PAD_T,
         "h": plot_h,
-        "dates": [d.strftime("%b %Y") for d in index],
+        "dates": [f"{d:%b} {d.day}, {d.year}" if daily else d.strftime("%b %Y") for d in index],
         "series": [{"name": label(k), "color": SERIES_VAR.get(k, "--s1"), "values": [fmt(val) for val in v]} for k, v in values.items()],
     }
     parts.append(f'<line class="crosshair" x1="0" x2="0" y1="{PAD_T}" y2="{PAD_T + plot_h}" visibility="hidden"/>')
@@ -301,6 +309,73 @@ def findings(a: Analysis) -> list[str]:
         f"{num(a.skill.mean())} on average, right in {pct((a.skill > 0).mean(), 0)} of months. The median 36-month mean return had a t-statistic of "
         f"{num(median_abs_t(a))}, so most estimates could not be told apart from zero. An optimizer that trusts them leans on noise."
     )
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Live tracking
+
+def day(date) -> str:
+    """December 4, 2026 style."""
+    date = pd.Timestamp(date)
+    return f"{date:%B} {date.day}, {date.year}"
+
+
+def live_section(a: Analysis) -> str:
+    lv = a.live
+    if lv is None:
+        return ""
+    names = [*a.result.returns.columns, "S&P 500"]
+    gains = {n: lv.path[n] - 1.0 for n in names}
+    chart = line_chart(gains, "live", lambda v: pct(v, 1, sign=True), height=280, baseline=0.0, daily=True)
+    since = lv.returns
+    order = sorted(names, key=lambda n: -since[n])
+    rows = pd.DataFrame({"Return": [since[n] for n in order], "Against the S&P 500": [since[n] - since["S&P 500"] for n in order]}, index=[label(n) for n in order])
+    returns_table = table_html(rows, {"Return": lambda v: pct(v, 1, sign=True), "Against the S&P 500": lambda v: pct(v, 1, sign=True)}, "Since " + day(lv.start), first_col_labels=False)
+    held = lv.holdings.copy()
+    held.columns = [label(c) for c in held.columns]
+    names_by_ticker = a.dataset.universe.set_index("ticker")["name"]
+    held = held.sort_values(label("max_sharpe"), ascending=False)
+    held.index = [f"{names_by_ticker.get(t, t)} ({t})" for t in held.index]
+    holdings_table = table_html(held, {c: (lambda v: pct(v, 1)) for c in held.columns}, "Stock", first_col_labels=False)
+    best = order[0]
+    return f"""
+<h2>Live since {day(lv.start)}</h2>
+<p>The backtest on this page was first published with data to September 2026. Since the close on {day(lv.start)} the same rules have kept running on new prices:
+each month end every strategy sets new weights from the last {a.result.settings.window} months and pays its trading cost, and the weights drift with prices
+through the month. Values to the close on {day(lv.end)}. {esc(label(best))} is ahead so far.</p>
+{chart}
+{legend(names)}
+{returns_table}
+<h3>Weights for {lv.month:%B %Y}</h3>
+<p>Set at the close on {day(lv.month - pd.offsets.MonthEnd(1))} and held through the month as prices move.</p>
+{holdings_table}
+"""
+
+
+def summary_json(a: Analysis) -> dict:
+    """The numbers the website shows, from one run."""
+    s = a.summary
+    out = {
+        "first_month": f"{a.months[0]:%Y-%m-%d}",
+        "last_month": f"{a.months[-1]:%Y-%m-%d}",
+        "months": int(len(a.months)),
+        "returns_to": f"{a.dataset.returns.index[-1]:%Y-%m-%d}",
+        "cost_bp": float(a.result.settings.cost_bp),
+        "summary": {n: {k: float(s.loc[n, k]) for k in ("cagr", "volatility", "sharpe", "max_drawdown", "beta")} for n in s.index},
+        "hindsight_sharpe": float(a.hindsight.loc["max_sharpe", "sharpe"]),
+        "expected_sharpe": float(a.max_sharpe_check.get("expected_sharpe", float("nan"))),
+        "realized_sharpe": float(a.max_sharpe_check.get("realized_sharpe", float("nan"))),
+        "rank_correlation": float(a.skill.mean()),
+    }
+    if a.live is not None:
+        lv = a.live
+        out["live"] = {
+            "start": f"{lv.start:%Y-%m-%d}",
+            "end": f"{lv.end:%Y-%m-%d}",
+            "month": f"{lv.month:%Y-%m-%d}",
+            "returns": {n: float(v) for n, v in lv.returns.items()},
+        }
     return out
 
 
@@ -531,6 +606,7 @@ measured against the S&amp;P 500 total return from {first:%B %Y} to {last:%B %Y}
 
 <h2>Findings</h2>
 <ol class="findings">{finding_html}</ol>
+{live_section(a)}
 
 <h2>Performance</h2>
 <p>Net of trading costs. Excess returns, Sharpe, Sortino and beta are measured over the one-month Treasury bill rate.
@@ -629,6 +705,10 @@ def write_outputs(a: Analysis, out: pathlib.Path) -> pathlib.Path:
     pd.DataFrame({"rank_correlation": a.skill, "shrinkage": a.result.shrinkage}).to_csv(out / "diagnostics.csv", float_format="%.6f", date_format="%Y-%m-%d")
     a.dataset.universe.to_csv(out / "universe.csv", index=False)
     a.big_moves.to_csv(out / "big_moves.csv", index=False, date_format="%Y-%m-%d")
+    if a.live is not None:
+        a.live.path.rename(columns=label).to_csv(out / "live_values.csv", float_format="%.8f", date_format="%Y-%m-%d")
+        a.live.holdings.rename(columns=label).to_csv(out / "live_weights.csv", float_format="%.6f")
+    (out / "summary.json").write_text(json.dumps(summary_json(a), indent=2) + "\n", encoding="utf-8")
     path = out / "report.html"
     path.write_text(render(a), encoding="utf-8")
     return path

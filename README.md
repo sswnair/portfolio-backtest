@@ -14,6 +14,7 @@ Builds a portfolio of the 20 largest US stocks of 2009 four ways: equal weight, 
 6. Regresses each strategy's excess returns on the Fama-French five factors plus momentum, with Newey-West standard errors.
 7. Shows why the optimized portfolios struggle. It compares each strategy in hindsight with the tradable version, sets maximum Sharpe's forecast of its own Sharpe ratio against what it earned, and measures how well past returns ranked future ones.
 8. Writes a self-contained HTML report with inline SVG charts, and CSV files of every table behind it.
+9. With `--live`, keeps the four portfolios running on new prices after the backtest's September 2026 end, and tracks them day by day against the S&P 500.
 
 ## How to run it
 
@@ -40,6 +41,17 @@ The SEC asks every automated request to name a contact, so the download reads on
 
 Options for `run`: `--window` (months behind each estimate, default 36), `--cap` (default 0.10), `--cost-bp` (default 10), `--no-shrink` (sample covariance instead of Ledoit-Wolf) and `--out`.
 
+### Live
+
+```bash
+portfolio-backtest run --live
+python scripts/make_figures.py
+```
+
+`--live` downloads the latest prices from Yahoo Finance and the latest Fama-French factors, keeps the 20 stocks from `data/sample` (they were chosen on data to December 2009 and don't change), and runs the same rules to the close before the run day. New months join the backtest once they are complete, and its measures cover every month that has a published risk-free rate, which the Kenneth French library adds a month or two later. From the close on September 30, 2026, the end of the first published run, the report also tracks each portfolio day by day: the weights set at each month end drift with prices through the month, and every month end gives exactly the backtest's net monthly return. The report shows the return of each since that date and the weights each holds this month, and `summary.json` has the numbers for the website. `--cached` reuses the prices in `data/cache/` instead of downloading them again. `scripts/make_figures.py` draws `docs/live.svg`, `docs/growth.svg` and `docs/hindsight.svg` from a run's output.
+
+The live part of the website reruns this every weekday evening.
+
 ## What the sample shows
 
 The sample is real data: monthly returns for the 20 stocks and the S&P 500 total return from January 2007 to September 2026, and the Ken French factors to August 2026. Results cover the 200 months from January 2010 to August 2026, all out of sample and net of costs. Turnover is one-way and leaves out the first purchase from cash.
@@ -64,6 +76,22 @@ The reason maximum Sharpe falls short is in its inputs:
 The optimizer puts the most weight where the estimates are most wrong. Minimum variance and risk parity, which use only the covariance matrix, held up better. Covariances are much easier to estimate than means.
 
 The data checks list four monthly moves larger than 40%. Bank of America fell 53% in January 2009 and rose 73% in March 2009, and Wells Fargo rose 41% in April 2009. Intel rose 114% in April 2026. Each was checked against the daily prices and is a real move. Philip Morris International, the 20th largest holding, was skipped because it only began trading in March 2008, so Goldman Sachs takes its place.
+
+### Live since September 30, 2026
+
+A live run on December 7, 2026, with prices to the close on December 4:
+
+![Return of the four portfolios and the S&P 500 since September 30, 2026](docs/live.svg)
+
+| Since September 30, 2026 | Return |
+|---|---|
+| Minimum variance | +4.7% |
+| Risk parity | +2.5% |
+| Maximum Sharpe | +0.1% |
+| Equal weight | -0.4% |
+| S&P 500 | -4.4% |
+
+Over the same run the measured backtest grew to 201 months, January 2010 to September 2026, as the Ken French files added September's risk-free rate: equal weight 14.4% a year with a Sharpe ratio of 0.90, the S&P 500 14.3% and 0.91, maximum Sharpe 12.3% and 0.83.
 
 ## How it is organized
 
@@ -104,7 +132,7 @@ cli.py          the portfolio-backtest command
 - Sectors are today's GICS sectors, not the ones in force in 2009.
 - Costs are a flat 10 basis points on value traded. There is no market impact, bid-ask spread model, tax or securities lending.
 - Expected returns are plain sample means. Shrinking them, or using a model such as Black-Litterman, would help maximum Sharpe, and is a natural next step.
-- Measures run to August 2026, the last month with a published Treasury bill rate in the Ken French files.
+- The sample's measures run to August 2026, the last month with a published Treasury bill rate in the Ken French files when it was saved. A live run measures every month that has one.
 - This is a portfolio project, not investment advice.
 
 ## Tests
@@ -113,7 +141,7 @@ cli.py          the portfolio-backtest command
 pytest
 ```
 
-110 tests, offline, in under two seconds. Every formula is checked against a small case worked out by hand. The Ledoit-Wolf intensity is checked against the paper's element-by-element formulas, the optimizers against their closed forms, and the parsers against fixtures in the source formats. A full run of the sample is checked against its expected numbers.
+116 tests, offline, in a few seconds. Every formula is checked against a small case worked out by hand. The Ledoit-Wolf intensity is checked against the paper's element-by-element formulas, the optimizers against their closed forms, and the parsers against fixtures in the source formats. A full run of the sample is checked against its expected numbers. The live tracking is checked on a two-stock case worked by hand, and the weights it sets for the current month against the ones a full run sets for the same month.
 
 ---
 

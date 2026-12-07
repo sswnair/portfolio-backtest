@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="808" height="328" viewBox="0 0 808 328" role="img" aria-label="Sharpe ratio out of sample, after costs, against the same rules with hindsight">
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+.title { font-size: 15px; font-weight: 600; fill: #0b0b0b; }
+.legend-text { font-size: 13px; fill: #52514e; }
+.chart text { font-size: 12px; }
+.chart .axis { fill: #52514e; }
+.chart .value { fill: #0b0b0b; }
+.chart .grid { stroke: #ecebe7; stroke-width: 1; }
+.chart .base { stroke: #c9c5b9; stroke-width: 1; }
+</style>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="38" class="title">Sharpe ratio out of sample, after costs, against the same rules with hindsight</text>
+<rect x="24.0" y="57" width="12" height="12" rx="3" fill="#2a78d6"/>
+<text x="42.0" y="67" class="legend-text">Out of sample, in each strategy&#x27;s color</text>
+<rect x="342.8" y="57" width="12" height="12" rx="3" fill="#c9c5b9"/>
+<text x="360.8" y="67" class="legend-text">With hindsight</text>
+<svg x="24" y="76" width="760" height="232" viewBox="0 0 760 232" class="chart" overflow="visible">
+<line x1="140.0" x2="140.0" y1="6" y2="210" class="grid"/>
+<text x="140.0" y="226" class="axis" text-anchor="middle">0.0</text>
+<line x1="353.2" x2="353.2" y1="6" y2="210" class="grid"/>
+<text x="353.2" y="226" class="axis" text-anchor="middle">0.5</text>
+<line x1="566.4" x2="566.4" y1="6" y2="210" class="grid"/>
+<text x="566.4" y="226" class="axis" text-anchor="middle">1.0</text>
+<text x="130" y="30.0" class="axis" text-anchor="end">Equal weight</text>
+<rect x="140" y="8" width="384.0" height="15" rx="3" fill="#2a78d6"/>
+<text x="529.0" y="20.0" class="value">0.90</text>
+<rect x="140" y="28" width="385.7" height="15" rx="3" fill="#c9c5b9"/>
+<text x="530.7" y="40.0" class="value">0.90</text>
+<text x="130" y="80.0" class="axis" text-anchor="end">Minimum variance</text>
+<rect x="140" y="58" width="376.5" height="15" rx="3" fill="#eb6834"/>
+<text x="521.5" y="70.0" class="value">0.88</text>
+<rect x="140" y="78" width="431.6" height="15" rx="3" fill="#c9c5b9"/>
+<text x="576.6" y="90.0" class="value">1.01</text>
+<text x="130" y="130.0" class="axis" text-anchor="end">Maximum Sharpe</text>
+<rect x="140" y="108" width="354.5" height="15" rx="3" fill="#1baf7a"/>
+<text x="499.5" y="120.0" class="value">0.83</text>
+<rect x="140" y="128" width="500.0" height="15" rx="3" fill="#c9c5b9"/>
+<text x="645.0" y="140.0" class="value">1.17</text>
+<text x="130" y="180.0" class="axis" text-anchor="end">Risk parity</text>
+<rect x="140" y="158" width="387.6" height="15" rx="3" fill="#eda100"/>
+<text x="532.6" y="170.0" class="value">0.91</text>
+<rect x="140" y="178" width="409.1" height="15" rx="3" fill="#c9c5b9"/>
+<text x="554.1" y="190.0" class="value">0.96</text>
+<line x1="140" x2="140" y1="6" y2="210" class="base"/>
+</svg></svg>
